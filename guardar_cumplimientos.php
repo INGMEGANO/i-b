@@ -24,6 +24,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
 
+        if (isset($_POST['cumple_precosteo'])) {
+            $updates[] = "cumplio_precosteo = ?";
+            $params[]  = $_POST['cumple_precosteo'];
+            $types    .= "s";
+        }
+
         if (isset($_POST['cumplio_reembolso'])) {
             $updates[] = "cumplio_reembolso = ?";
             $params[]  = $_POST['cumplio_reembolso'];

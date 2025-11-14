@@ -434,10 +434,31 @@ function pedidos_nacionalizados ($DO = null,$ano = null,$mes = null, $importador
 					DATE(T1.FECHA_FACTURA) AS `FECHA RECEPCION DE FACTURACION`, 
 					'FECHA DE REEMBOLSO ',
 					'OBSERVACIONES',
-					DATEDIFF(DATE(T4.FECHA_ACEPTACION), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) AS 'DIAS NACIONALIZACION',
+					-- DATEDIFF(DATE(T4.FECHA_ACEPTACION), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) AS 'DIAS NACIONALIZACION',
+					(
+					DATEDIFF(DATE(T4.FECHA_ACEPTACION), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) + 1
+					)
+					- (
+					(WEEK(DATE(T4.FECHA_ACEPTACION)) - WEEK(DATE(T1.FECHA_FIN_RECONOCIMIENTO))) * 2
+					+ (CASE WHEN WEEKDAY(T1.FECHA_FIN_RECONOCIMIENTO) = 6 THEN 1 ELSE 0 END) -- si inicio en domingo
+					+ (CASE WHEN WEEKDAY(T4.FECHA_ACEPTACION) = 5 THEN 1 ELSE 0 END)         -- si fin en sábado
+					) AS `DIAS NACIONALIZACION`,
+
+
 					DATEDIFF(DATE(T1.FECHA_FIN_RECONOCIMIENTO), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) AS 'DIAS MERCANCIA EN TRANSITO', 
 					DATEDIFF(DATE(T4.FECHA_ACEPTACION), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) AS 'DIAS ENVIO PRECOSTEO',
-					DATEDIFF(DATE(T1.FECHA_FACTURA), DATE(T4.FECHA_LEVANTE)) AS 'DIAS ENVÍO FACTURACION', 
+					
+					
+					-- DATEDIFF(DATE(T1.FECHA_FACTURA), DATE(T4.FECHA_LEVANTE)) AS 'DIAS ENVÍO FACTURACION', 
+					(
+					DATEDIFF(DATE(T1.FECHA_FACTURA), DATE(T4.FECHA_LEVANTE)) + 1
+					)
+					- (
+					(WEEK(DATE(T1.FECHA_FACTURA)) - WEEK(DATE(T4.FECHA_LEVANTE))) * 2
+					+ (CASE WHEN WEEKDAY(T4.FECHA_LEVANTE) = 6 THEN 1 ELSE 0 END) -- si inicio en domingo
+					+ (CASE WHEN WEEKDAY(T1.FECHA_FACTURA) = 5 THEN 1 ELSE 0 END) -- si fin en sábado
+					) AS `DIAS ENVÍO FACTURACION`,
+
 					DATEDIFF(DATE(T1.FECHA_FACTURA), DATE(T4.FECHA_LEVANTE)) AS 'DIAS ENVÍO REEMBOLSO',
 					CASE 
 					   WHEN DATEDIFF(DATE(T4.FECHA_ACEPTACION), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) <= 5 
@@ -646,15 +667,48 @@ function pedidos_nacionalizados ($DO = null,$ano = null,$mes = null, $importador
 				//$html .= '<td>' . $fila['DIAS NACIONALIZACION'] . '</td>';
 				//$html .= '<td>' . $fila['DIAS MERCANCIA EN TRANSITO'] . '</td>';
 
+
+				// Calcular cumplimiento en PHP (sirve para exportación también)
+				$dias_nacionalizacion = "";
+				$cumplio_nacionalizacion = "";
+
+				if (!empty($fila['FECHA_ACEPTACION']) && !empty($fila['FECHA FIN RECONOCIMIENTO MERCANCIAS'])) {
+					$fechaAceptacion = new DateTime($fila['FECHA_ACEPTACION']);
+					$fechanacionalizacion = new DateTime($fila['FECHA FIN RECONOCIMIENTO MERCANCIAS']);
+					$diff = $fechaAceptacion->diff($fechanacionalizacion)->days;
+
+					$dias_nacionalizacion = $diff;
+					if ($diff <= 5) {
+						$cumplio_nacionalizacion = "SI CUMPLE";
+					} else {
+						$cumplio_nacionalizacion = "NO CUMPLE";
+					}
+				}
 				
-				$html .= '<td class="dias-nac">' . $fila['DIAS NACIONALIZACION'] . '</td>';
+				//$html .= '<td class="dias-nac">' . $fila['DIAS NACIONALIZACION'] . '</td>';
+				$html .= '<td class="dias-nac" style="color:' 
+				. ($cumplio_nacionalizacion == "SI CUMPLE" ? "green" : ($cumplio_nacionalizacion == "NO CUMPLE" ? "red" : "black")) 
+				. '">' . $dias_nacionalizacion . '</td>';
+
+
 				
 				//$html .= '<td class="dias-merca">' . $fila['DIAS MERCANCIA EN TRANSITO']
-				$html .= '<td class="dias-merca">' . htmlspecialchars($dias_merca) . '</td>';
+				//$html .= '<td class="dias-merca">' . htmlspecialchars($dias_merca) . '</td>';
+				
+				$html .= '<td class="dias-merca" style="color:' 
+				. ($cumplio_merca_transito == "SI CUMPLE" ? "green" : ($cumplio_merca_transito == "NO CUMPLE" ? "red" : "black")) 
+				. '">'
+				. $dias_merca
+				. '</td>';
 
 				//$html .= '<td class="dias-precosteo">' . $fila['DIAS ENVIO PRECOSTEO'] . '</td>'; 
-				$html .= '<td class="dias-precosteo">' . htmlspecialchars($dias_precosteo) . '</td>';
+				//$html .= '<td class="dias-precosteo">' . htmlspecialchars($dias_precosteo) . '</td>';
 
+				$html .= '<td class="dias-precosteo" style="color:' 
+				. ($cumplio_precosteo == "SI CUMPLE" ? "green" : ($cumplio_precosteo == "NO CUMPLE" ? "red" : "black")) 
+				. '">'
+				. $dias_precosteo
+				. '</td>';
 
 				// Calcular cumplimiento en PHP (sirve para exportación también)
 				$dias_facturacion = "";
@@ -684,10 +738,21 @@ function pedidos_nacionalizados ($DO = null,$ano = null,$mes = null, $importador
 
 
 				//$html .= '<td class="dias-reembolso">' . $fila['DIAS ENVÍO REEMBOLSO'] . '</td>'; 
-				$html .= '<td class="dias-reembolso">' . htmlspecialchars($dias_reembolso) . '</td>';
+				//$html .= '<td class="dias-reembolso">' . htmlspecialchars($dias_reembolso) . '</td>';
+
+				$html .= '<td class="dias-reembolso" style="color:' 
+				. ($cumplio_reembolso == "SI CUMPLE" ? "green" : ($cumplio_reembolso == "NO CUMPLE" ? "red" : "black")) 
+				. '">'
+				. $dias_reembolso 
+				. '</td>';
 
 
-				$html .= '<td>' . $fila['CUMPLIO NACIONALIZACION'] . '</td>';
+				//$html .= '<td>' . $fila['CUMPLIO NACIONALIZACION'] . '</td>';
+				$html .= '<td class="cumplio-nacionalizacion" style="color:' 
+				. ($cumplio_nacionalizacion == "SI CUMPLE" ? "green" : ($cumplio_nacionalizacion == "NO CUMPLE" ? "red" : "black")) 
+				. '">' 
+				. $cumplio_nacionalizacion 
+				. '</td>';
 				
 				// CUMPLIO NACIONALIZACION → calculado dinámicamente
    				/*$html .= '<td class="cumplio-nac" style="color:' 

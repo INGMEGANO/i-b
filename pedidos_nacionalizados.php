@@ -1,6 +1,17 @@
 
 
-  
+  <?php
+// Lista de festivos Colombia 2025 (ejemplo, puedes actualizar con librería/API)
+$festivos = [
+    "2025-01-01", "2025-03-24", "2025-04-17", "2025-04-18",
+    "2025-05-01", "2025-05-26", "2025-06-16", "2025-06-23",
+    "2025-07-20", "2025-08-07", "2025-08-18", "2025-10-13",
+    "2025-11-03", "2025-11-17", "2025-12-08", "2025-12-25"
+];
+
+// Pasar array a JS
+echo "<script>const festivos = " . json_encode($festivos) . ";</script>";
+?>
 
 
 <form action="" method="post">
@@ -81,6 +92,65 @@ document.addEventListener("DOMContentLoaded", function() {
 <script>
 document.addEventListener("DOMContentLoaded", function() {
 
+     // ==========================
+    // FUNCIONES AUXILIARES
+    // ==========================
+    // dentro de DOMContentLoaded, arriba de todo
+const FESTIVOS = [
+  // "2025-04-09", "2025-05-01"  // <-- agrega acá los feriados que quieras (YYYY-MM-DD)
+];
+
+function isoDate(d) {
+  // devuelve 'YYYY-MM-DD'
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function toMidnight(dateLike) {
+  // acepta Date u string; devuelve Date en 00:00:00
+  const d = new Date(dateLike);
+  d.setHours(0,0,0,0);
+  return d;
+}
+
+/**
+ * contarDiasHabiles(a, b, holidays)
+ * Devuelve el número de DÍAS HÁBILES entre las dos fechas:
+ * - excluye la fecha inicial
+ * - incluye la fecha final
+ * - ignora sábados/domingos y los feriados provistos
+ *
+ * Ejemplo: 2025-04-08 -> 2025-04-10  => 2 (dias 9 y 10)
+ */
+function contarDiasHabiles(a, b, holidays = []) {
+  let d1 = toMidnight(a);
+  let d2 = toMidnight(b);
+
+  // si son iguales no hay días "entre"
+  if (d1.getTime() === d2.getTime()) return 0;
+
+  // ordenar: start = menor, end = mayor
+  let start = d1 < d2 ? new Date(d1) : new Date(d2);
+  let end = d1 < d2 ? new Date(d2) : new Date(d1);
+
+  // empezar desde el día siguiente al start (excluir start)
+  start.setDate(start.getDate() + 1);
+
+  let count = 0;
+  for (let cur = new Date(start); cur <= end; cur.setDate(cur.getDate() + 1)) {
+    const dow = cur.getDay();
+    if (dow === 0 || dow === 6) continue; // domingo(0) o sábado(6)
+    if (holidays && holidays.length && holidays.indexOf(isoDate(cur)) !== -1) continue;
+    count++;
+  }
+  return count;
+}
+
+
+
+
     // ==========================
     // FUNCIONES REUTILIZABLES
     // ==========================
@@ -88,7 +158,8 @@ document.addEventListener("DOMContentLoaded", function() {
         let fechaLevante = new Date(input.dataset.fechaLevante);
         let fechaReembolso = new Date(input.value);
         let diffTime = fechaReembolso - fechaLevante;
-        let diffDays = Math.abs(diffTime / (1000 * 60 * 60 * 24));
+        //let diffDays = Math.abs(diffTime / (1000 * 60 * 60 * 24));
+        let diffDays = contarDiasHabiles(fechaLevante, fechaReembolso);
 
         //let cumplimientoCell = input.closest("tr").querySelector(".cumplio-nac");
         let cumplimientoCell = input.closest("tr").querySelector(".cumplio-reembolso");
@@ -123,7 +194,8 @@ document.addEventListener("DOMContentLoaded", function() {
         let fechaFinRecon = new Date(input.dataset.fechaFinRecon);
         let fechaMercaTransito = new Date(input.value);
         let diffTime = fechaMercaTransito - fechaFinRecon;
-        let diffDays = Math.abs(diffTime / (1000 * 60 * 60 * 24));
+        //let diffDays = Math.abs(diffTime / (1000 * 60 * 60 * 24));
+        //let diffDays = contarDiasHabiles(fechaFinRecon, fechaMercaTransito);
 
         let cumplimientoCell = input.closest("tr").querySelector(".cumplio-merca-transito");
         let diasCell = input.closest("tr").querySelector(".dias-merca"); 
@@ -155,7 +227,8 @@ document.addEventListener("DOMContentLoaded", function() {
         let fechaAceptacion = new Date(input.dataset.fechaAceptacion);
         let fechaPrecosteo = new Date(input.value);
         let diffTime = fechaPrecosteo - fechaAceptacion;
-        let diffDays = Math.abs(diffTime / (1000 * 60 * 60 * 24));
+        //let diffDays = Math.abs(diffTime / (1000 * 60 * 60 * 24));
+        let diffDays = contarDiasHabiles(fechaAceptacion, fechaPrecosteo);
 
         let cumplimientoCell = input.closest("tr").querySelector(".cumplio-precosteo");
         let diasCell = input.closest("tr").querySelector(".dias-precosteo");  

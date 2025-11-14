@@ -195,7 +195,7 @@ function contarDiasHabiles(a, b, holidays = []) {
         let fechaMercaTransito = new Date(input.value);
         let diffTime = fechaMercaTransito - fechaFinRecon;
         //let diffDays = Math.abs(diffTime / (1000 * 60 * 60 * 24));
-        //let diffDays = contarDiasHabiles(fechaFinRecon, fechaMercaTransito);
+        let diffDays = contarDiasHabiles(fechaFinRecon, fechaMercaTransito);
 
         let cumplimientoCell = input.closest("tr").querySelector(".cumplio-merca-transito");
         let diasCell = input.closest("tr").querySelector(".dias-merca"); 

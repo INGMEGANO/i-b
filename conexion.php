@@ -1,42 +1,58 @@
 <?php
+/**
+ * -----------------------------------------------------
+ *  📌 CONEXIÓN MYSQL OPTIMIZADA Y ESTABLE
+ *  - Conexión persistente (no satura el servidor)
+ *  - Charset UTF-8
+ *  - Manejo seguro de errores
+ *  - Limpieza y organización
+ * -----------------------------------------------------
+ */
 
-
-$servername = "186.154.221.227:3306";
+// =====================================================
+// 🔧 CONFIGURACIÓN ACTIVA
+// =====================================================
+$host     = "p:186.154.221.227";   // “p:” = conexión PERSISTENTE
+$port     = 3306;
 $database = "haydear";
 $username = "haydear_remoto";
 $password = "Haydear2020";
 
+// =====================================================
+// 🔧 OTRAS CONFIGURACIONES GUARDADAS (DESACTIVADAS)
+// =====================================================
 /*
-$servername = "181.54.254.125:3306";
+$host     = "p:181.54.254.125";
+$port     = 3306;
 $database = "haydear";
 $username = "root";
 $password = "Haydear2020";
 */
 
 /*
-$servername = "190.26.12.113:9961";
+$host     = "p:190.26.12.113";
+$port     = 9961;
 $database = "zonasegura";
 $username = "zonasegura";
 $password = "ZonaSegura2013";
 */
 
-/*
-// Create connection
-$conn = mysqli_connect($servername, $username, $password, $database);
-// Check connection
-if (!$conn) {
-    die("Connection failed: " . mysqli_connect_error());
-}
-//echo "Connected successfully";
-mysqli_close($conn);
-*/
+// =====================================================
+// 🔌 CREAR CONEXIÓN
+// =====================================================
+$mysqli = new mysqli($host, $username, $password, $database, $port);
 
-$mysqli = new mysqli($servername, $username, $password, $database);		
+// =====================================================
+// ❗ VERIFICAR CONEXIÓN
+// =====================================================
 if ($mysqli->connect_errno) {
-	echo "Fallo al conectar a MySQL: (" . $mysqli->connect_errno . ") " . $mysqli->connect_error;
-	exit();
+    error_log("❌ Error MySQL: " . $mysqli->connect_error);
+    die("Error en la conexión a la base de datos.");
 }
 
+// =====================================================
+// 🎯 CONFIGURACIONES DE ENTORNO
+// =====================================================
+$mysqli->set_charset("utf8");   // Charset recomendado
 
 ?>
-

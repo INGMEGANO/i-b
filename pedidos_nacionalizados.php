@@ -335,9 +335,32 @@ function contarDiasHabiles(a, b, holidays = []) {
     });*/
 
     document.querySelectorAll(".fecha-precosteo").forEach(function(input) {
-        if (input.value) calcularCumplimientoPrecosteo(input);
+        //if (input.value) calcularCumplimientoPrecosteo(input);
+
+        if (input.value) {
+
+            calcularCumplimientoPrecosteo(input);
+
+            setTimeout(() => {
+                let numeroDO = input.closest("tr").dataset.id;
+                let cumple = input.closest("tr").querySelector(".cumplio-precosteo").textContent.replace(" ✅","").replace(" ❌","");
+                let dias = input.closest("tr").querySelector(".dias-precosteo").textContent.trim();
+
+                fetch("guardar_cumplimientos.php", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/x-www-form-urlencoded"},
+                    body: "numero_do=" + encodeURIComponent(numeroDO) +
+                        "&fecha_precosteo=" + encodeURIComponent(input.value) +
+                        "&cumple_precosteo=" + encodeURIComponent(cumple) +
+                        "&dias_precosteo=" + encodeURIComponent(dias)
+                })
+                .then(r => r.text())
+                .then(r => console.log("Guardado inicial:", r));
+            }, 10); // 👈 suficiente
+        }
 
         input.addEventListener("change", function() {
+            
             calcularCumplimientoPrecosteo(this);
 
             let numeroDO = this.closest("tr").dataset.id;

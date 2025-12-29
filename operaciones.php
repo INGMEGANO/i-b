@@ -467,11 +467,13 @@ SELECT DISTINCT
     )) AS `DIAS NACIONALIZACION`,
     DATEDIFF(DATE(T1.FECHA_FIN_RECONOCIMIENTO), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) AS 'DIAS MERCANCIA EN TRANSITO',
     DATEDIFF(DATE(T4.FECHA_ACEPTACION), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) AS 'DIAS ENVIO PRECOSTEO',
-    ((DATEDIFF(DATE(T1.FECHA_FACTURA), DATE(MAX(T4.FECHA_LEVANTE))) + 1)
-        - ((WEEK(DATE(T1.FECHA_FACTURA)) - WEEK(DATE(MAX(T4.FECHA_LEVANTE)))) * 2
-        + (CASE WHEN WEEKDAY(MAX(T4.FECHA_LEVANTE)) = 6 THEN 1 ELSE 0 END)
-        + (CASE WHEN WEEKDAY(T1.FECHA_FACTURA) = 5 THEN 1 ELSE 0 END)
-    )) AS `DIAS ENVÍO FACTURACION`,
+    (
+  DATEDIFF(DATE(T1.FECHA_FACTURA), DATE(MAX(T4.FECHA_LEVANTE))) + 1
+  - (FLOOR((DATEDIFF(DATE(T1.FECHA_FACTURA), DATE(MAX(T4.FECHA_LEVANTE)))
+     + WEEKDAY(DATE(MAX(T4.FECHA_LEVANTE)))) / 7) * 2)
+  - CASE WHEN WEEKDAY(DATE(MAX(T4.FECHA_LEVANTE)) ) = 5 THEN 1 ELSE 0 END
+  - CASE WHEN WEEKDAY(DATE(T1.FECHA_FACTURA)) = 6 THEN 1 ELSE 0 END
+) AS `DIAS ENVÍO FACTURACION`,
     DATEDIFF(DATE(T1.FECHA_FACTURA), DATE(T4.FECHA_LEVANTE)) AS 'DIAS ENVÍO REEMBOLSO',
     CASE WHEN DATEDIFF(DATE(T4.FECHA_ACEPTACION), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) <= 5 THEN 'SI CUMPLE' ELSE 'NO CUMPLE' END AS `CUMPLIO NACIONALIZACION`,
     CASE WHEN DATEDIFF(DATE(T1.FECHA_FIN_RECONOCIMIENTO), DATE(T1.FECHA_FIN_RECONOCIMIENTO)) <= 2 THEN 'SI' ELSE 'NO' END AS `CUMPLIO MERCANCIA EN TRANSITO`,
@@ -664,13 +666,89 @@ SQL;
 
         $dias_facturacion = "";
         $cumplio_facturacion = "";
-        if (!empty($fila['FECHA_LEVANTE']) && !empty($fila['FECHA RECEPCION DE FACTURACION'])) {
-            $fechaLevante = new DateTime($fila['FECHA_LEVANTE']);
-            $fechaFacturacion = new DateTime($fila['FECHA RECEPCION DE FACTURACION']);
-            $diff = $fechaLevante->diff($fechaFacturacion)->days;
-            $dias_facturacion = $diff;
-            $cumplio_facturacion = ($diff <= 2) ? "SI CUMPLE" : "NO CUMPLE";
+
+        if (!function_exists('festivosColombia')) {
+            function festivosColombia($anio) {
+                $festivos = [];
+
+                // Fijos
+                $festivos[] = "$anio-01-01";
+                $festivos[] = "$anio-05-01";
+                $festivos[] = "$anio-07-20";
+                $festivos[] = "$anio-08-07";
+                $festivos[] = "$anio-12-08";
+                $festivos[] = "$anio-12-25";
+
+                // Pascua
+                $pascua = easter_date($anio);
+                $festivos[] = date('Y-m-d', strtotime('-3 days', $pascua));
+                $festivos[] = date('Y-m-d', strtotime('-2 days', $pascua));
+
+                // Ley Emiliani
+                $emiliani = [
+                    "$anio-01-06", "$anio-03-19", "$anio-06-29",
+                    "$anio-08-15", "$anio-10-12", "$anio-11-01",
+                    "$anio-11-11"
+                ];
+
+                foreach ($emiliani as $fecha) {
+                    $festivos[] = date('Y-m-d', strtotime("next monday", strtotime($fecha)));
+                }
+
+                return array_unique($festivos);
+            }
         }
+
+        if (!function_exists('diasHabilesColombia')) {
+            function diasHabilesColombia($fechaInicio, $fechaFin) {
+
+                $inicio = new DateTime($fechaInicio);
+                $fin = new DateTime($fechaFin);
+
+                if ($inicio >= $fin) return 0;
+
+                $festivos = array_merge(
+                    festivosColombia($inicio->format('Y')),
+                    festivosColombia($fin->format('Y'))
+                );
+
+                // empezar desde el día siguiente
+                $inicio->modify('+1 day');
+
+                $diasHabiles = 0;
+                $periodo = new DatePeriod(
+                    $inicio,
+                    new DateInterval('P1D'),
+                    $fin->modify('+1 day')
+                );
+
+                foreach ($periodo as $fecha) {
+                    $diaSemana = $fecha->format('N'); // 1=lun ... 7=dom
+                    $fechaStr = $fecha->format('Y-m-d');
+
+                    if ($diaSemana < 6 && !in_array($fechaStr, $festivos)) {
+                        $diasHabiles++;
+                    }
+                }
+
+                return $diasHabiles;
+            }
+        }
+
+
+
+        if (!empty($fila['FECHA_LEVANTE']) && !empty($fila['FECHA RECEPCION DE FACTURACION'])) {
+
+            $dias_facturacion = diasHabilesColombia(
+                $fila['FECHA_LEVANTE'],
+                $fila['FECHA RECEPCION DE FACTURACION']
+            );
+
+            $cumplio_facturacion = ($dias_facturacion <= 2)
+                ? "SI CUMPLE"
+                : "NO CUMPLE";
+        }
+        
         $html .= '<td class="dias-facturacion" style="color:' . ($cumplio_facturacion == "SI CUMPLE" ? "green" : ($cumplio_facturacion == "NO CUMPLE" ? "red" : "black")) . '">' . $dias_facturacion . '</td>';
 
         $html .= '<td class="dias-reembolso" style="color:' . ($cumplio_reembolso == "SI CUMPLE" ? "green" : ($cumplio_reembolso == "NO CUMPLE" ? "red" : "black")) . '">' . htmlspecialchars($dias_reembolso) . '</td>';
